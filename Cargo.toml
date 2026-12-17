@@ -1,0 +1,8 @@
+[package]
+name = "rs-tiny-compiler"
+version = "0.1.0"
+edition = "2021"
+description = "Four-stage Lisp-to-C compiler with line/column diagnostics in pure Rust"
+license = "MIT"
+
+[dependencies]

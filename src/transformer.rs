@@ -1,0 +1,70 @@
+use crate::parser::AstNode;
+use crate::traverser::{traverse, Visitor};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CNode {
+    Program(Vec<CNode>),
+    ExpressionStatement(Box<CNode>),
+    CallExpression {
+        callee: String,
+        arguments: Vec<CNode>,
+    },
+    NumberLiteral(String),
+    StringLiteral(String),
+}
+
+struct TransformVisitor {
+    call_stack: Vec<(String, Vec<CNode>, bool)>,
+    top_level: Vec<CNode>,
+}
+
+impl TransformVisitor {
+    fn push_arg(&mut self, arg: CNode) {
+        if let Some((_, args, _)) = self.call_stack.last_mut() {
+            args.push(arg);
+        } else {
+            self.top_level.push(arg);
+        }
+    }
+}
+
+impl Visitor for TransformVisitor {
+    fn enter(&mut self, node: &AstNode, parent: Option<&AstNode>) {
+        match node {
+            AstNode::NumberLiteral { value, .. } => {
+                self.push_arg(CNode::NumberLiteral(value.clone()));
+            }
+            AstNode::StringLiteral { value, .. } => {
+                self.push_arg(CNode::StringLiteral(value.clone()));
+            }
+            AstNode::CallExpression { name, .. } => {
+                let wrap_stmt = !matches!(parent, Some(AstNode::CallExpression { .. }));
+                self.call_stack.push((name.clone(), Vec::new(), wrap_stmt));
+            }
+            AstNode::Program(_) => {}
+        }
+    }
+
+    fn exit(&mut self, node: &AstNode, _parent: Option<&AstNode>) {
+        if matches!(node, AstNode::CallExpression { .. }) {
+            if let Some((callee, arguments, wrap_stmt)) = self.call_stack.pop() {
+                let call = CNode::CallExpression { callee, arguments };
+                let emitted = if wrap_stmt {
+                    CNode::ExpressionStatement(Box::new(call))
+                } else {
+                    call
+                };
+                self.push_arg(emitted);
+            }
+        }
+    }
+}
+
+pub fn transform(ast: &AstNode) -> CNode {
+    let mut visitor = TransformVisitor {
+        call_stack: Vec::new(),
+        top_level: Vec::new(),
+    };
+    traverse(ast, &mut visitor);
+    CNode::Program(visitor.top_level)
+}

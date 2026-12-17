@@ -1,0 +1,11 @@
+Attribution Notice
+
+This repository contains an independent Rust port inspired by:
+  The Super Tiny Compiler
+  Author: Jamie Kyle (https://github.com/jamiebuilds/the-super-tiny-compiler)
+  Original License: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+  https://creativecommons.org/licenses/by/4.0/
+
+Original pipeline structure (tokenizer, parser, AST traverser/visitor, transformer,
+and code generator) has been reimplemented in Rust with line/column diagnostics and
+escaped string support.

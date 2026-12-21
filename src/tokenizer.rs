@@ -114,7 +114,10 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, CompileError> {
                 }
             }
             if i < chars.len()
-                && (chars[i] == '.' || chars[i].is_ascii_alphabetic() || chars[i] == '_')
+                && (chars[i] == '.'
+                    || chars[i] == '-'
+                    || chars[i].is_ascii_alphabetic()
+                    || chars[i] == '_')
             {
                 return Err(CompileError {
                     stage: "tokenizer",
@@ -166,8 +169,13 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, CompileError> {
                         '\\' => value.push('\\'),
                         other => value.push(other),
                     }
+                    if esc == '\n' {
+                        line += 1;
+                        column = 1;
+                    } else {
+                        column += 1;
+                    }
                     i += 1;
-                    column += 1;
                     continue;
                 }
                 if c == '\n' {
@@ -236,6 +244,9 @@ mod tests {
         assert_eq!(toks[3].value, "a\nb\t\"\\");
         assert_eq!(toks[4].line, 2);
         assert_eq!(toks[4].column, 3);
+
+        let esc_nl = tokenize("\"a\\\nb\" 1").unwrap();
+        assert_eq!((esc_nl[1].line, esc_nl[1].column), (2, 4));
     }
 
     #[test]
@@ -249,7 +260,7 @@ mod tests {
         let bad_esc = tokenize("\"abc\\").unwrap_err();
         assert_eq!(bad_esc.stage, "tokenizer");
 
-        for bad_num in ["(f 1.2.3)", "(f 12.)", "(f 99abc)", "(f -)"] {
+        for bad_num in ["(f 1.2.3)", "(f 12.)", "(f 99abc)", "(f -)", "(f 12-3)"] {
             let err = tokenize(bad_num).unwrap_err();
             assert_eq!(
                 err.stage, "tokenizer",

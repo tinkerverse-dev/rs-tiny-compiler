@@ -55,6 +55,9 @@ fn compiles_empty_input_zero_arg_and_negative_decimal_literals() {
         compile("(scale -3.14 (neg -7))").unwrap(),
         "scale(-3.14, neg(-7));"
     );
+    assert_eq!(compile("42").unwrap(), "42;");
+    assert_eq!(compile(r#""hi""#).unwrap(), r#""hi";"#);
+    assert!(compile("(f 12-3)").is_err());
 }
 
 #[test]

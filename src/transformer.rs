@@ -30,12 +30,23 @@ impl TransformVisitor {
 
 impl Visitor for TransformVisitor {
     fn enter(&mut self, node: &AstNode, parent: Option<&AstNode>) {
+        let top_level = !matches!(parent, Some(AstNode::CallExpression { .. }));
         match node {
             AstNode::NumberLiteral { value, .. } => {
-                self.push_arg(CNode::NumberLiteral(value.clone()));
+                let lit = CNode::NumberLiteral(value.clone());
+                self.push_arg(if top_level {
+                    CNode::ExpressionStatement(Box::new(lit))
+                } else {
+                    lit
+                });
             }
             AstNode::StringLiteral { value, .. } => {
-                self.push_arg(CNode::StringLiteral(value.clone()));
+                let lit = CNode::StringLiteral(value.clone());
+                self.push_arg(if top_level {
+                    CNode::ExpressionStatement(Box::new(lit))
+                } else {
+                    lit
+                });
             }
             AstNode::CallExpression { name, .. } => {
                 let wrap_stmt = !matches!(parent, Some(AstNode::CallExpression { .. }));
@@ -90,6 +101,15 @@ mod tests {
                     }],
                 }
             ))])
+        );
+
+        let lit_ast = parse(&tokenize("42 \"ok\"").unwrap()).unwrap();
+        assert_eq!(
+            transform(&lit_ast),
+            CNode::Program(vec![
+                CNode::ExpressionStatement(Box::new(CNode::NumberLiteral("42".to_string()))),
+                CNode::ExpressionStatement(Box::new(CNode::StringLiteral("ok".to_string()))),
+            ])
         );
     }
 }

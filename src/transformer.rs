@@ -68,3 +68,28 @@ pub fn transform(ast: &AstNode) -> CNode {
     traverse(ast, &mut visitor);
     CNode::Program(visitor.top_level)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{transform, CNode};
+    use crate::parser::parse;
+    use crate::tokenizer::tokenize;
+
+    #[test]
+    fn wraps_only_top_level_calls_in_expression_statements() {
+        let ast = parse(&tokenize("(outer (inner 1))").unwrap()).unwrap();
+        let c_ast = transform(&ast);
+        assert_eq!(
+            c_ast,
+            CNode::Program(vec![CNode::ExpressionStatement(Box::new(
+                CNode::CallExpression {
+                    callee: "outer".to_string(),
+                    arguments: vec![CNode::CallExpression {
+                        callee: "inner".to_string(),
+                        arguments: vec![CNode::NumberLiteral("1".to_string())],
+                    }],
+                }
+            ))])
+        );
+    }
+}

@@ -115,3 +115,34 @@ pub fn parse(tokens: &[Token]) -> Result<AstNode, CompileError> {
     }
     Ok(AstNode::Program(body))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{parse, AstNode};
+    use crate::tokenizer::tokenize;
+
+    #[test]
+    fn parses_empty_input_and_zero_arg_calls() {
+        assert_eq!(parse(&[]).unwrap(), AstNode::Program(vec![]));
+        let toks = tokenize("(noop)").unwrap();
+        assert_eq!(
+            parse(&toks).unwrap(),
+            AstNode::Program(vec![AstNode::CallExpression {
+                name: "noop".to_string(),
+                params: vec![],
+                line: 1,
+                column: 1,
+            }])
+        );
+    }
+
+    #[test]
+    fn rejects_empty_parens_non_name_callee_and_stray_tokens() {
+        for (src, exp_col) in [("()", 2), ("(123 4)", 2), (")", 1), ("orphan", 1), ("(", 1)] {
+            let toks = tokenize(src).unwrap();
+            let err = parse(&toks).unwrap_err();
+            assert_eq!(err.stage, "parser", "expected parser error for {src}");
+            assert_eq!(err.column, exp_col, "column mismatch for {src}");
+        }
+    }
+}

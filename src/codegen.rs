@@ -20,3 +20,24 @@ pub fn generate(node: &CNode) -> String {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::generate;
+    use crate::transformer::CNode;
+
+    #[test]
+    fn generates_c_statements_with_escaped_string_literals() {
+        let node = CNode::Program(vec![CNode::ExpressionStatement(Box::new(
+            CNode::CallExpression {
+                callee: "log".to_string(),
+                arguments: vec![
+                    CNode::StringLiteral("a\\b\"c\nd\te\rf".to_string()),
+                    CNode::NumberLiteral("-42".to_string()),
+                ],
+            },
+        ))]);
+        assert_eq!(generate(&node), r#"log("a\\b\"c\nd\te\rf", -42);"#);
+        assert_eq!(generate(&CNode::Program(vec![])), "");
+    }
+}

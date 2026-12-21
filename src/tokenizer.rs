@@ -80,13 +80,48 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, CompileError> {
             column += 1;
             continue;
         }
-        if ch.is_ascii_digit() {
+        if ch.is_ascii_digit() || (ch == '-' && chars.get(i + 1).is_some_and(char::is_ascii_digit))
+        {
             let start_col = column;
             let mut value = String::new();
+            if ch == '-' {
+                value.push('-');
+                i += 1;
+                column += 1;
+            }
             while i < chars.len() && chars[i].is_ascii_digit() {
                 value.push(chars[i]);
                 i += 1;
                 column += 1;
+            }
+            if i < chars.len() && chars[i] == '.' {
+                let dot_col = column;
+                value.push('.');
+                i += 1;
+                column += 1;
+                if i >= chars.len() || !chars[i].is_ascii_digit() {
+                    return Err(CompileError {
+                        stage: "tokenizer",
+                        message: "expected digit after decimal point".to_string(),
+                        line,
+                        column: dot_col,
+                    });
+                }
+                while i < chars.len() && chars[i].is_ascii_digit() {
+                    value.push(chars[i]);
+                    i += 1;
+                    column += 1;
+                }
+            }
+            if i < chars.len()
+                && (chars[i] == '.' || chars[i].is_ascii_alphabetic() || chars[i] == '_')
+            {
+                return Err(CompileError {
+                    stage: "tokenizer",
+                    message: format!("invalid numeric literal suffix '{}'", chars[i]),
+                    line,
+                    column,
+                });
             }
             tokens.push(Token {
                 kind: TokenKind::Number,
@@ -185,4 +220,41 @@ pub fn tokenize(input: &str) -> Result<Vec<Token>, CompileError> {
     }
 
     Ok(tokens)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{tokenize, TokenKind};
+
+    #[test]
+    fn tokenizes_negative_decimal_strings_and_multiline_positions() {
+        let toks = tokenize("(scale -3.5 \"a\\nb\\t\\\"\\\\\"\n  42)").unwrap();
+        assert_eq!(toks[1].kind, TokenKind::Name);
+        assert_eq!(toks[2].kind, TokenKind::Number);
+        assert_eq!(toks[2].value, "-3.5");
+        assert_eq!(toks[3].kind, TokenKind::String);
+        assert_eq!(toks[3].value, "a\nb\t\"\\");
+        assert_eq!(toks[4].line, 2);
+        assert_eq!(toks[4].column, 3);
+    }
+
+    #[test]
+    fn reports_exact_locations_for_malformed_tokens() {
+        let unclosed = tokenize("(say\n  \"oops)").unwrap_err();
+        assert_eq!(
+            (unclosed.stage, unclosed.line, unclosed.column),
+            ("tokenizer", 2, 3)
+        );
+
+        let bad_esc = tokenize("\"abc\\").unwrap_err();
+        assert_eq!(bad_esc.stage, "tokenizer");
+
+        for bad_num in ["(f 1.2.3)", "(f 12.)", "(f 99abc)", "(f -)"] {
+            let err = tokenize(bad_num).unwrap_err();
+            assert_eq!(
+                err.stage, "tokenizer",
+                "expected tokenizer error for {bad_num}"
+            );
+        }
+    }
 }

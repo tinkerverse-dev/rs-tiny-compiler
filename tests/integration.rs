@@ -1,3 +1,6 @@
+use std::io::Write;
+use std::process::{Command, Stdio};
+
 use rs_tiny_compiler::compile;
 use rs_tiny_compiler::tokenizer::{tokenize, TokenKind};
 
@@ -41,4 +44,50 @@ fn reports_line_and_column_on_syntax_errors() {
     assert_eq!(unclosed.stage, "parser");
     assert_eq!(unclosed.line, 1);
     assert_eq!(unclosed.column, 1);
+}
+
+#[test]
+fn compiles_empty_input_zero_arg_and_negative_decimal_literals() {
+    assert_eq!(compile("").unwrap(), "");
+    assert_eq!(compile("   \n\t ").unwrap(), "");
+    assert_eq!(compile("(noop)").unwrap(), "noop();");
+    assert_eq!(
+        compile("(scale -3.14 (neg -7))").unwrap(),
+        "scale(-3.14, neg(-7));"
+    );
+}
+
+#[test]
+fn cli_binary_compiles_arg_and_stdin_and_exits_nonzero_on_error() {
+    let bin = env!("CARGO_BIN_EXE_rs-tiny-compiler");
+
+    let arg_out = Command::new(bin).arg("(add 2 (sub 4 1))").output().unwrap();
+    assert!(arg_out.status.success());
+    assert_eq!(
+        String::from_utf8(arg_out.stdout).unwrap().trim(),
+        "add(2, sub(4, 1));"
+    );
+
+    let mut child = Command::new(bin)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(b"(ping \"ok\")\n")
+        .unwrap();
+    let stdin_out = child.wait_with_output().unwrap();
+    assert!(stdin_out.status.success());
+    assert_eq!(
+        String::from_utf8(stdin_out.stdout).unwrap().trim(),
+        "ping(\"ok\");"
+    );
+
+    let err = Command::new(bin).arg("(add 1").output().unwrap();
+    assert_eq!(err.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&err.stderr).contains("[parser 1:1:"));
 }

@@ -1,5 +1,8 @@
 # rs-tiny-compiler
 
+[![CI](https://github.com/tinkerverse-dev/rs-tiny-compiler/actions/workflows/ci.yml/badge.svg)](https://github.com/tinkerverse-dev/rs-tiny-compiler/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A four-stage compiler written in pure Rust (`std` only, zero external crates) that transpiles Lisp-style S-expressions into C function call statements. It implements the classic four-stage compiler architecture: lexical tokenization with 1-based line/column tracking, recursive-descent AST parsing, visitor-driven AST traversal and transformation, and C code generation.
 
 ## Architecture
